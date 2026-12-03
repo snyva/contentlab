@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Панель администратора — ContentLab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-page">
+  <header class="topbar admin-topbar">
+    <a class="brand" href="index.html"><span class="brand-mark">C</span>content<span>lab</span></a>
+    <span>Панель администратора</span>
+    <button class="btn-quiet" id="refresh" type="button">Обновить ↻</button>
+  </header>
+  <main class="section-pad admin-main">
+    <div class="eyebrow">УПРАВЛЕНИЕ СТУДИЕЙ</div>
+    <h1 class="admin-title">Заявки и статистика</h1>
+    <div id="stats" class="admin-kpis" aria-live="polite"></div>
+
+    <section class="admin-charts" aria-label="Статистика бронирований">
+      <article class="admin-panel">
+        <div class="admin-panel-heading"><div><div class="eyebrow">ПОПУЛЯРНОСТЬ</div><h2>Залы</h2></div></div>
+        <div id="roomChart" class="room-chart" aria-live="polite"></div>
+      </article>
+      <article class="admin-panel">
+        <div class="admin-panel-heading"><div><div class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</div><h2>Динамика заявок</h2></div></div>
+        <div id="weekChart" class="week-chart" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="admin-orders">
+      <div class="admin-orders-heading">
+        <div><div class="eyebrow">РАСПИСАНИЕ СТУДИИ</div><h2>Все бронирования</h2></div>
+        <label class="view-picker">Отображение
+          <select id="view"><option value="table">Таблица</option><option value="cards">Карточки</option></select>
+        </label>
+      </div>
+      <div class="admin-filters">
+        <label>Поиск по клиенту или телефону<input id="search" type="search" placeholder="ФИО или номер телефона"></label>
+        <label>Статус<select id="filterStatus"><option value="">Все статусы</option><option value="new">Новая</option><option value="scheduled">Съёмка назначена</option><option value="completed">Завершено</option><option value="cancelled">Отменено</option></select></label>
+        <label>Зал<select id="filterRoom"><option value="">Все залы</option></select></label>
+        <label>Дата съёмки<input id="filterDate" type="date"></label>
+      </div>
+      <div id="orders" aria-live="polite">Загружаем заявки…</div>
+      <p id="adminMessage" class="form-error" role="status"></p>
+    </section>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>
