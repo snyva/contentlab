@@ -51,7 +51,7 @@ function fieldMessage(input){
   if(input.name==='password'&&input.validity.tooShort)return 'Пароль должен содержать минимум 8 символов.';
   if(input.name==='password_confirm'&&input.value!==authForm.elements.namedItem('password').value)return 'Пароли не совпадают.';
   if(input.name==='full_name'&&input.validity.patternMismatch)return 'Введите ФИО кириллицей.';
-  if(input.name==='phone'&&input.validity.patternMismatch)return 'Формат: +7(999)123-45-67.';
+  if(input.name==='phone'&&input.validity.patternMismatch)return 'Формат: +79991234567.';
   if(input.name==='email'&&input.validity.typeMismatch)return 'Проверьте адрес электронной почты.';
   return input.validationMessage||'Проверьте введённое значение.';
 }
@@ -86,7 +86,7 @@ function renderAuth(mode){
     <label>Пароль<input name="password" type="password" minlength="8" autocomplete="new-password" required><small class="field-error" data-error-for="password"></small></label>
     <label>Повторите пароль<input name="password_confirm" type="password" minlength="8" autocomplete="new-password" required><small class="field-error" data-error-for="password_confirm"></small></label>
     <label>ФИО<input name="full_name" pattern="[А-Яа-яЁё -]{3,160}" maxlength="160" autocomplete="name" required><small class="field-error" data-error-for="full_name"></small></label>
-    <label>Телефон<input name="phone" type="tel" placeholder="+7(999)123-45-67" pattern="[+]7[(][0-9]{3}[)][0-9]{3}-[0-9]{2}-[0-9]{2}" autocomplete="tel" required><small class="field-error" data-error-for="phone"></small></label>
+    <label>Телефон<input name="phone" type="tel" placeholder="+79991234567" pattern="[+]7[0-9]{10}" autocomplete="tel" required><small class="field-error" data-error-for="phone"></small></label>
     <label>Email<input name="email" type="email" maxlength="254" autocomplete="email" required><small class="field-error" data-error-for="email"></small></label>
     <label class="consent"><input name="consent" type="checkbox" required> Я даю согласие на обработку моих персональных данных. <a href="consent.html" target="_blank" rel="noopener">Согласие</a> · <a href="privacy.html" target="_blank" rel="noopener">Политика</a><small class="field-error" data-error-for="consent"></small></label>
   `:`
