@@ -4,7 +4,10 @@ CREATE TABLE users (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, login VARCHAR
 CREATE TABLE rooms (id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE, hourly_rate DECIMAL(9,2) UNSIGNED NOT NULL, description VARCHAR(255) NOT NULL) ENGINE=InnoDB;
 CREATE TABLE bookings (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, room_id TINYINT UNSIGNED NOT NULL, starts_at DATETIME NOT NULL, options ENUM('none','basic_light','rgb','smoke') NOT NULL DEFAULT 'none', payment_method ENUM('onsite','sbp') NOT NULL, status ENUM('new','scheduled','completed','cancelled') NOT NULL DEFAULT 'new', payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT fk_booking_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE, CONSTRAINT fk_booking_room FOREIGN KEY(room_id) REFERENCES rooms(id), INDEX idx_booking_status_date(status,starts_at), INDEX idx_booking_room_date(room_id,starts_at)) ENGINE=InnoDB;
 CREATE TABLE reviews (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, booking_id BIGINT UNSIGNED NOT NULL UNIQUE, user_id BIGINT UNSIGNED NOT NULL, rating TINYINT UNSIGNED NOT NULL CHECK(rating BETWEEN 1 AND 5), comment TEXT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT fk_review_booking FOREIGN KEY(booking_id) REFERENCES bookings(id) ON DELETE CASCADE, CONSTRAINT fk_review_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB;
-INSERT INTO rooms(name,hourly_rate,description) VALUES ('Зал с циклорамой',2500,'Чистый лист для смелых идей'),('Неоновая комната',3000,'Цвет, который задаёт настроение'),('Интерьерный зал',2000,'Домашний уют в каждом кадре');
+INSERT INTO rooms(name,hourly_rate,description) VALUES
+('Зал с циклорамой',2500,'Светлый зал с белой циклорамой для фото- и видеосъёмки.'),
+('Неоновая комната',3000,'Неоновый свет и выразительная атмосфера для яркого контента.'),
+('Интерьерный зал',2000,'Уютный интерьерный зал для съёмок и предметного контента.');
 
 
 -- Assignment 2 tables and upgrades for a fresh installation.

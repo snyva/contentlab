@@ -15,7 +15,11 @@ async function request(path, options = {}) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.message || '\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0440\u043e\u0441\u0430');
+  if (!response.ok) {
+    const error = new Error(data.message || '\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0440\u043e\u0441\u0430');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -29,6 +33,11 @@ async function loadProfile() {
       if (field) field.value = value;
     }
   } catch (error) {
+    if (error.status === 401) {
+      localStorage.removeItem('contentlab_user');
+      location.replace('index.html?auth=login');
+      return;
+    }
     document.querySelector('#profileMessage').textContent = error.message;
   }
 }

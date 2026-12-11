@@ -2,6 +2,8 @@ const authDialog=document.querySelector('#authDialog');
 const bookingDialog=document.querySelector('#bookingDialog');
 const authForm=document.querySelector('#authForm');
 const fields=document.querySelector('#dynamicFields');
+const bookingDate=document.querySelector('#bookingForm [name="booking_date"]');
+const startsInput=document.querySelector('#bookingForm [name="starts_at"]');
 let authMode='login';
 
 async function api(path,options={}){
@@ -125,13 +127,18 @@ document.querySelectorAll('[data-space-step]').forEach(button=>button.addEventLi
   spacesCarousel.scrollBy({left:(card.getBoundingClientRect().width+gap)*Number(button.dataset.spaceStep),behavior:'smooth'});
 }));
 
-document.querySelectorAll('.book-space').forEach(button=>button.addEventListener('click',()=>{
-  document.querySelector('[name="room"]').value=button.dataset.room;
+function openBookingForRoom(roomName){
+  document.querySelector('#bookingForm [name="room"]').value=roomName;
   const earliest=new Date(Date.now()+3600000);
   earliest.setMinutes(Math.ceil(earliest.getMinutes()/30)*30,0,0);
-  document.querySelector('[name="starts_at"]').min=new Date(earliest-earliest.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const today=new Date();
+  bookingDate.min=new Date(today-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  bookingDate.value=new Date(earliest-earliest.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  startsInput.value='';
   bookingDialog.showModal();
-}));
+  bookingContentReady.then(()=>loadSlots());
+}
+document.querySelectorAll('.book-space').forEach(button=>button.addEventListener('click',()=>openBookingForRoom(button.dataset.room)));
 
 authForm.addEventListener('submit',async event=>{
   event.preventDefault();
@@ -174,6 +181,7 @@ document.querySelector('#bookingForm').addEventListener('submit',async event=>{
     bookingDialog.close();renderAuth('login');authDialog.showModal();return;
   }
   if(!form.reportValidity())return;
+  if(!startsInput.value){error.textContent='Выберите свободное время в календаре.';availabilityCalendar.focus();return;}
   submit.disabled=true;submit.classList.add('is-loading');
   try{
     const payload=Object.fromEntries(new FormData(form));
@@ -212,41 +220,58 @@ let contentData={rooms:[],services:[],reviews:[]};
 const detailEscape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const durationSelect=document.createElement('label');
 durationSelect.innerHTML='\u0414\u043b\u0438\u0442\u0435\u043b\u044c\u043d\u043e\u0441\u0442\u044c<select name="duration_hours" required>'+Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1} \u0447\u0430\u0441</option>`).join('')+'</select>';
-const servicesBox=document.createElement('fieldset');
-servicesBox.className='booking-services';servicesBox.innerHTML='<legend>\u0414\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0435 \u0443\u0441\u043b\u0443\u0433\u0438</legend><div class="service-options"></div>';
+const servicesBox=bookingForm.querySelector('.booking-services');
 const promoLabel=document.createElement('label');
 promoLabel.innerHTML='\u041f\u0440\u043e\u043c\u043e\u043a\u043e\u0434<input name="promo_code" maxlength="40" autocomplete="off">';
-const slotsLabel=document.createElement('label');
-slotsLabel.innerHTML='\u0414\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f<select class="available-slots"><option value="">\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u0430\u0442\u0443</option></select>';
 const quotePreview=document.createElement('div');quotePreview.className='quote-preview';quotePreview.setAttribute('aria-live','polite');
 bookingForm.insertBefore(durationSelect,bookingForm.querySelector('.form-error'));
-bookingForm.insertBefore(servicesBox,bookingForm.querySelector('.form-error'));
 bookingForm.insertBefore(promoLabel,bookingForm.querySelector('.form-error'));
-bookingForm.insertBefore(slotsLabel,bookingForm.querySelector('.form-error'));
 bookingForm.insertBefore(quotePreview,bookingForm.querySelector('.form-error'));
 const roomSelect=bookingForm.querySelector('[name="room"]');
-const startsInput=bookingForm.querySelector('[name="starts_at"]');
-const slotsSelect=slotsLabel.querySelector('select');
+const availabilityCalendar=document.querySelector('#availabilityCalendar');
+let calendarRequest=0;
+const translatedServiceName=name=>({'Basic light':'Базовый свет','RGB light':'Цветной свет RGB','Smoke machine':'Дым-машина'}[name]||name);
 async function loadBookingContent(){
-  try{
-    const response=await fetch('api/content.php',{headers:{Accept:'application/json'}});contentData=await response.json();
-    servicesBox.querySelector('.service-options').innerHTML=contentData.services.map(service=>`<label class="service-option"><input type="checkbox" name="service_ids[]" value="${Number(service.id)}"><span>${detailEscape(service.name)} ${Number(service.price)===0?'':`+ ${Number(service.price).toLocaleString('ru-RU')} ₽`}</span></label>`).join('');
+  const response=await fetch('api/content.php',{headers:{Accept:'application/json'}});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||'Не удалось загрузить список залов.');
+  contentData=data;
+    servicesBox.querySelector('.service-options').innerHTML=contentData.services.map(service=>`<label class="service-option"><input type="checkbox" name="service_ids[]" value="${Number(service.id)}"><span>${detailEscape(translatedServiceName(service.name))} ${Number(service.price)===0?'':`+ ${Number(service.price).toLocaleString('ru-RU')} ₽`}</span></label>`).join('');
     [...roomSelect.options].forEach(option=>{const room=contentData.rooms.find(item=>item.name===option.value||item.name===option.text);if(room)option.dataset.roomId=room.id;});
     document.querySelectorAll('.space-card').forEach(card=>{const name=card.querySelector('h3')?.textContent;const room=contentData.rooms.find(item=>item.name===name);if(!room)return;const price=card.querySelector('.price');if(price)price.textContent=`${Number(room.hourly_rate).toLocaleString('ru-RU')} ₽ / \u0447`;if(room.photo_url){const image=card.querySelector('.space-photo img');if(image)image.src=room.photo_url;}});
-  }catch{}
 }
 async function loadSlots(){
-  if(!startsInput.value)return;
-  const date=startsInput.value.slice(0,10),room=contentData.rooms.find(item=>item.name===roomSelect.value||item.id===Number(roomSelect.selectedOptions[0]?.dataset.roomId));
+  const requestId=++calendarRequest;
+  const room=contentData.rooms.find(item=>item.name===roomSelect.value||item.id===Number(roomSelect.selectedOptions[0]?.dataset.roomId));
   if(!room)return;
+  if(!bookingDate.value){availabilityCalendar.innerHTML='<p class="calendar-hint">Выберите дату, чтобы увидеть свободное время.</p>';return;}
+  availabilityCalendar.innerHTML='<p class="calendar-hint">Загружаем расписание…</p>';
   try{
-    const response=await fetch(`api/availability.php?room_id=${room.id}&date=${encodeURIComponent(date)}&duration=${durationSelect.querySelector('select').value}`);
-    const data=await response.json();slotsSelect.innerHTML='<option value="">\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0432\u0440\u0435\u043c\u044f</option>'+data.slots.filter(slot=>slot.available).map(slot=>`<option value="${slot.starts_at}">${slot.starts_at}</option>`).join('');
-    if(!data.slots.some(slot=>slot.available))slotsSelect.innerHTML='<option value="">\u041d\u0435\u0442 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u044b\u0445 \u043e\u043a\u043e\u043d</option>';
-  }catch{slotsSelect.innerHTML='<option value="">API unavailable</option>';}
+    const anchor=new Date(`${bookingDate.value}T12:00:00`);
+    const mondayOffset=(anchor.getDay()+6)%7;
+    anchor.setDate(anchor.getDate()-mondayOffset);
+    const dates=Array.from({length:7},(_,index)=>{const day=new Date(anchor);day.setDate(anchor.getDate()+index);return new Date(day-day.getTimezoneOffset()*60000).toISOString().slice(0,10);});
+    const duration=durationSelect.querySelector('select').value;
+    const days=await Promise.all(dates.map(async date=>{
+      const response=await fetch(`api/availability.php?room_id=${room.id}&date=${encodeURIComponent(date)}&duration=${duration}`,{headers:{Accept:'application/json'}});
+      const data=await response.json();if(!response.ok)throw new Error(data.message||'Не удалось загрузить расписание');
+      return {date,slots:data.slots||[]};
+    }));
+    if(requestId!==calendarRequest)return;
+    const times=[...new Set(days.flatMap(day=>day.slots.map(slot=>slot.starts_at)))].sort();
+    const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
+    const header=`<div class="availability-row availability-head"><span>Время</span>${days.map(day=>`<span>${dayLabel(day.date)}</span>`).join('')}</div>`;
+    const body=times.map(time=>`<div class="availability-row"><span class="availability-time">${time}</span>${days.map(day=>{const slot=day.slots.find(item=>item.starts_at===time);const available=Boolean(slot?.available);const selected=startsInput.value===`${day.date}T${time}`;const state=slot?(available?'Свободно':'Занято'):'—';return `<button type="button" class="availability-slot ${slot?(available?'is-free':'is-busy'):'is-closed'} ${selected?'is-selected':''}" data-date="${day.date}" data-time="${time}" ${available?'':'disabled'} aria-label="${dayLabel(day.date)}, ${time}: ${slot?(available?'свободно':'занято'):'студия закрыта'}">${state}</button>`;}).join('')}</div>`).join('');
+    availabilityCalendar.innerHTML=`<div class="availability-grid" role="grid" aria-label="Свободное время по залу">${header}${body}</div><p class="calendar-hint">Выберите свободную ячейку. Показана неделя с понедельника.</p>`;
+    availabilityCalendar.querySelectorAll('.availability-slot.is-free').forEach(button=>button.addEventListener('click',()=>{
+      startsInput.value=`${button.dataset.date}T${button.dataset.time}`;
+      bookingDate.value=button.dataset.date;
+      updateQuote();loadSlots();
+    }));
+  }catch(error){if(requestId===calendarRequest)availabilityCalendar.innerHTML=`<p class="calendar-hint">${detailEscape(error.message||'Не удалось загрузить расписание')}</p>`;}
 }
 async function updateQuote(){
-  if(!startsInput.value)return;
+  if(!startsInput.value){quotePreview.textContent='Выберите свободное время';return;}
   const room=contentData.rooms.find(item=>item.name===roomSelect.value||item.id===Number(roomSelect.selectedOptions[0]?.dataset.roomId));if(!room)return;
   quotePreview.textContent='\u0421\u0447\u0438\u0442\u0430\u0435\u043c \u0441\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c…';
   try{
@@ -255,9 +280,8 @@ async function updateQuote(){
     quotePreview.textContent=`\u041a \u043e\u043f\u043b\u0430\u0442\u0435: ${Number(data.quote.total_price).toLocaleString('ru-RU')} ₽`+(Number(data.quote.discount_amount)?` (\u0441\u043a\u0438\u0434\u043a\u0430 ${Number(data.quote.discount_amount).toLocaleString('ru-RU')} ₽)`:'');
   }catch(error){quotePreview.textContent=error.message||'\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f';}
 }
-slotsSelect.addEventListener('change',()=>{if(slotsSelect.value&&startsInput.value)startsInput.value=`${startsInput.value.slice(0,10)}T${slotsSelect.value}`;updateQuote();});
-[roomSelect,startsInput,durationSelect.querySelector('select'),promoLabel.querySelector('input'),servicesBox].forEach(el=>el.addEventListener('change',()=>{loadSlots();updateQuote();}));
-startsInput.addEventListener('input',()=>{loadSlots();updateQuote();});
+[roomSelect,bookingDate,durationSelect.querySelector('select')].forEach(el=>el.addEventListener('change',()=>{startsInput.value='';loadSlots();updateQuote();}));
+[promoLabel.querySelector('input'),servicesBox].forEach(el=>el.addEventListener('change',updateQuote));
 document.querySelectorAll('.space-card').forEach((card,index)=>{
   const button=card.querySelector('.book-space');if(!button)return;
   const infoButton=document.createElement('button');infoButton.type='button';infoButton.className='room-more';infoButton.textContent='\u041e \u0437\u0430\u043b\u0435';
@@ -265,13 +289,25 @@ document.querySelectorAll('.space-card').forEach((card,index)=>{
   infoButton.addEventListener('click',()=>{
     const name=button.dataset.room,room=contentData.rooms.find(item=>item.name===name)||contentData.rooms[index];
     if(!room)return;
-    const gallery=room.gallery?.length?room.gallery.map(image=>`<img src="${detailEscape(image.image_url)}" alt="${detailEscape(image.alt_text)}">`).join(''):'';
-    detailDialog.querySelector('.room-detail-content').innerHTML=`<h2>${detailEscape(room.name)}</h2><p>${detailEscape(room.description)}</p><p><b>${Number(room.hourly_rate).toLocaleString('ru-RU')} ₽ / \u0447\u0430\u0441</b> · ${Number(room.area_m2||0)} м² · ${Number(room.ceiling_height_m||0)} м</p><p>${detailEscape(room.basic_equipment||'')}</p><p>${detailEscape(room.studio_rules||'')}</p><div class="room-gallery">${gallery}</div>`;
+    const card=document.querySelectorAll('.space-card')[index];
+    const cardImage=card?.querySelector('.space-photo img')?.src||'';
+    const galleryItems=room.gallery?.length?room.gallery.map(image=>({src:image.image_url,alt:image.alt_text})):([{src:room.photo_url||cardImage,alt:room.name}].filter(image=>image.src));
+    const gallery=galleryItems.map(image=>`<img src="${detailEscape(image.src)}" alt="${detailEscape(image.alt)}">`).join('');
+    const tags=[...(card?.querySelectorAll('.space-tags span')||[])].map(item=>item.textContent.trim());
+    const area=Number(room.area_m2)>0?Number(room.area_m2):Number((tags.find(tag=>tag.includes('м²'))||'').replace(/[^0-9.]/g,''));
+    const equipment=room.basic_equipment||tags.filter(tag=>!tag.includes('м²')).join(' · ')||'Не указано';
+    const height=Number(room.ceiling_height_m)>0?`${Number(room.ceiling_height_m)} м`:'Не указана';
+    const rules=room.studio_rules||'Уточните правила студии у администратора перед съёмкой.';
+    detailDialog.querySelector('.room-detail-content').innerHTML=`<h2>${detailEscape(room.name)}</h2><p>${detailEscape(room.description)}</p><p><b>${Number(room.hourly_rate).toLocaleString('ru-RU')} ₽ / \u0447\u0430\u0441</b> · ${area?`${area} м²`:'Площадь не указана'} · ${height}</p><p><b>Оборудование:</b> ${detailEscape(equipment)}</p><p><b>Правила:</b> ${detailEscape(rules)}</p><div class="room-gallery">${gallery}</div><button type="button" class="btn-dark room-detail-book">Забронировать зал <span>↗</span></button>`;
+    detailDialog.querySelector('.room-detail-book').addEventListener('click',()=>{detailDialog.close();openBookingForRoom(room.name);});
     detailDialog.showModal();
   });
 });
 
-loadBookingContent().then(()=>{
+const bookingContentReady=loadBookingContent().catch(error=>{
+  availabilityCalendar.innerHTML=`<p class="calendar-hint">${detailEscape(error.message||'Не удалось загрузить залы.')}</p>`;
+});
+bookingContentReady.then(()=>{
   if(contentData.reviews?.length){
     const quote=document.querySelector('.quote');
     quote.innerHTML='<div class="eyebrow">\u041e\u0442\u0437\u044b\u0432\u044b \u0433\u043e\u0441\u0442\u0435\u0439</div><div class="public-reviews">'+contentData.reviews.map(review=>`<article class="public-review"><div class="stars">${'★'.repeat(Number(review.rating))}</div><blockquote>${detailEscape(review.comment)}</blockquote><b>${detailEscape(review.full_name)}</b><small>${detailEscape(review.room)}</small></article>`).join('')+'</div>';
