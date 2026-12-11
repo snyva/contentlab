@@ -32,7 +32,7 @@ if ($action === 'room') {
             if(filter_var($url,FILTER_VALIDATE_URL)) $insert->execute([$id,$url,$name.' photo', $index]);
         }
     }
-    out(['message'=>'Room saved.']);
+    out(['message'=>'Room saved.','id'=>$id]);
 }
 if ($action === 'service') {
     $id=(int)($data['id']??0); $values=[trim((string)($data['name']??'')),trim((string)($data['description']??'')),max(0,(float)($data['price']??0)),!empty($data['is_active'])?1:0];

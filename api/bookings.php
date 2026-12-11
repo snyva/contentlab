@@ -38,8 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lock->execute([$roomId]);
         (new BookingService())->assertAvailable($roomId, new DateTimeImmutable($quote['starts_at']), $duration);
         $promoId = $quote['promo']['id'] ?? null;
+        $legacyOptions = ['Basic light'=>'basic_light','RGB light'=>'rgb','Smoke machine'=>'smoke','Базовый свет'=>'basic_light','Цветной свет RGB'=>'rgb','Дым-машина'=>'smoke'];
+        $optionCode = 'none';
+        foreach ($quote['services'] as $service) {
+            if (isset($legacyOptions[$service['name']])) { $optionCode = $legacyOptions[$service['name']]; break; }
+        }
         $insert = $pdo->prepare("INSERT INTO bookings(user_id,room_id,starts_at,duration_hours,total_price,discount_amount,promo_id,options,payment_method) VALUES(?,?,?,?,?,?,?,?,?)");
-        $insert->execute([$current['id'],$roomId,$quote['starts_at'],$duration,$quote['total_price'],$quote['discount_amount'],$promoId,'none',$payment]);
+        $insert->execute([$current['id'],$roomId,$quote['starts_at'],$duration,$quote['total_price'],$quote['discount_amount'],$promoId,$optionCode,$payment]);
         $bookingId = (int) $pdo->lastInsertId();
         foreach ($quote['services'] as $service) {
             $add = $pdo->prepare('INSERT INTO booking_services(booking_id,service_id,quantity,unit_price) VALUES(?,?,1,?)');
