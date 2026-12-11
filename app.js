@@ -176,7 +176,11 @@ document.querySelector('#bookingForm').addEventListener('submit',async event=>{
   if(!form.reportValidity())return;
   submit.disabled=true;submit.classList.add('is-loading');
   try{
-    const result=await api('bookings.php',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    const payload=Object.fromEntries(new FormData(form));
+    payload.duration_hours=Number(form.querySelector('[name="duration_hours"]')?.value||1);
+    payload.service_ids=[...form.querySelectorAll('[name="service_ids[]"]:checked')].map(input=>Number(input.value));
+    payload.promo_code=form.querySelector('[name="promo_code"]')?.value||'';
+    const result=await api('bookings.php',{method:'POST',body:JSON.stringify(payload)});
     bookingDialog.close();form.reset();notify(result.message);
   }catch(requestError){error.textContent=requestError.message;}
   finally{submit.disabled=false;submit.classList.remove('is-loading');}
@@ -195,3 +199,81 @@ if(currentUser){
     localStorage.removeItem('contentlab_user');location.reload();
   };
 }
+
+// Assignment 2 booking helpers: availability, duration, add-ons and live quotes.
+const bookingForm=document.querySelector('#bookingForm');
+const ru=s=>s;
+const detailDialog=document.createElement('dialog');
+detailDialog.className='modal-card room-details-dialog';
+detailDialog.innerHTML='<button class="modal-close" aria-label="\u0417\u0430\u043a\u0440\u044b\u0442\u044c">×</button><div class="eyebrow">CONTENTLAB</div><div class="room-detail-content"></div>';
+document.body.append(detailDialog);
+detailDialog.querySelector('.modal-close').onclick=()=>detailDialog.close();
+let contentData={rooms:[],services:[],reviews:[]};
+const detailEscape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const durationSelect=document.createElement('label');
+durationSelect.innerHTML='\u0414\u043b\u0438\u0442\u0435\u043b\u044c\u043d\u043e\u0441\u0442\u044c<select name="duration_hours" required>'+Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1} \u0447\u0430\u0441</option>`).join('')+'</select>';
+const servicesBox=document.createElement('fieldset');
+servicesBox.className='booking-services';servicesBox.innerHTML='<legend>\u0414\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0435 \u0443\u0441\u043b\u0443\u0433\u0438</legend><div class="service-options"></div>';
+const promoLabel=document.createElement('label');
+promoLabel.innerHTML='\u041f\u0440\u043e\u043c\u043e\u043a\u043e\u0434<input name="promo_code" maxlength="40" autocomplete="off">';
+const slotsLabel=document.createElement('label');
+slotsLabel.innerHTML='\u0414\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f<select class="available-slots"><option value="">\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u0430\u0442\u0443</option></select>';
+const quotePreview=document.createElement('div');quotePreview.className='quote-preview';quotePreview.setAttribute('aria-live','polite');
+bookingForm.insertBefore(durationSelect,bookingForm.querySelector('.form-error'));
+bookingForm.insertBefore(servicesBox,bookingForm.querySelector('.form-error'));
+bookingForm.insertBefore(promoLabel,bookingForm.querySelector('.form-error'));
+bookingForm.insertBefore(slotsLabel,bookingForm.querySelector('.form-error'));
+bookingForm.insertBefore(quotePreview,bookingForm.querySelector('.form-error'));
+const roomSelect=bookingForm.querySelector('[name="room"]');
+const startsInput=bookingForm.querySelector('[name="starts_at"]');
+const slotsSelect=slotsLabel.querySelector('select');
+async function loadBookingContent(){
+  try{
+    const response=await fetch('api/content.php',{headers:{Accept:'application/json'}});contentData=await response.json();
+    servicesBox.querySelector('.service-options').innerHTML=contentData.services.map(service=>`<label class="service-option"><input type="checkbox" name="service_ids[]" value="${Number(service.id)}"><span>${detailEscape(service.name)} ${Number(service.price)===0?'':`+ ${Number(service.price).toLocaleString('ru-RU')} ₽`}</span></label>`).join('');
+    [...roomSelect.options].forEach(option=>{const room=contentData.rooms.find(item=>item.name===option.value||item.name===option.text);if(room)option.dataset.roomId=room.id;});
+    document.querySelectorAll('.space-card').forEach(card=>{const name=card.querySelector('h3')?.textContent;const room=contentData.rooms.find(item=>item.name===name);if(!room)return;const price=card.querySelector('.price');if(price)price.textContent=`${Number(room.hourly_rate).toLocaleString('ru-RU')} ₽ / \u0447`;if(room.photo_url){const image=card.querySelector('.space-photo img');if(image)image.src=room.photo_url;}});
+  }catch{}
+}
+async function loadSlots(){
+  if(!startsInput.value)return;
+  const date=startsInput.value.slice(0,10),room=contentData.rooms.find(item=>item.name===roomSelect.value||item.id===Number(roomSelect.selectedOptions[0]?.dataset.roomId));
+  if(!room)return;
+  try{
+    const response=await fetch(`api/availability.php?room_id=${room.id}&date=${encodeURIComponent(date)}&duration=${durationSelect.querySelector('select').value}`);
+    const data=await response.json();slotsSelect.innerHTML='<option value="">\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0432\u0440\u0435\u043c\u044f</option>'+data.slots.filter(slot=>slot.available).map(slot=>`<option value="${slot.starts_at}">${slot.starts_at}</option>`).join('');
+    if(!data.slots.some(slot=>slot.available))slotsSelect.innerHTML='<option value="">\u041d\u0435\u0442 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u044b\u0445 \u043e\u043a\u043e\u043d</option>';
+  }catch{slotsSelect.innerHTML='<option value="">API unavailable</option>';}
+}
+async function updateQuote(){
+  if(!startsInput.value)return;
+  const room=contentData.rooms.find(item=>item.name===roomSelect.value||item.id===Number(roomSelect.selectedOptions[0]?.dataset.roomId));if(!room)return;
+  quotePreview.textContent='\u0421\u0447\u0438\u0442\u0430\u0435\u043c \u0441\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c…';
+  try{
+    const response=await fetch('api/quote.php',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({room_id:Number(room.id),starts_at:startsInput.value,duration_hours:Number(durationSelect.querySelector('select').value),service_ids:[...bookingForm.querySelectorAll('[name="service_ids[]"]:checked')].map(i=>Number(i.value)),promo_code:promoLabel.querySelector('input').value})});
+    const data=await response.json();if(!response.ok)throw Error(data.message||'');
+    quotePreview.textContent=`\u041a \u043e\u043f\u043b\u0430\u0442\u0435: ${Number(data.quote.total_price).toLocaleString('ru-RU')} ₽`+(Number(data.quote.discount_amount)?` (\u0441\u043a\u0438\u0434\u043a\u0430 ${Number(data.quote.discount_amount).toLocaleString('ru-RU')} ₽)`:'');
+  }catch(error){quotePreview.textContent=error.message||'\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f';}
+}
+slotsSelect.addEventListener('change',()=>{if(slotsSelect.value&&startsInput.value)startsInput.value=`${startsInput.value.slice(0,10)}T${slotsSelect.value}`;updateQuote();});
+[roomSelect,startsInput,durationSelect.querySelector('select'),promoLabel.querySelector('input'),servicesBox].forEach(el=>el.addEventListener('change',()=>{loadSlots();updateQuote();}));
+startsInput.addEventListener('input',()=>{loadSlots();updateQuote();});
+document.querySelectorAll('.space-card').forEach((card,index)=>{
+  const button=card.querySelector('.book-space');if(!button)return;
+  const infoButton=document.createElement('button');infoButton.type='button';infoButton.className='room-more';infoButton.textContent='\u041e \u0437\u0430\u043b\u0435';
+  card.querySelector('.space-info')?.append(infoButton);
+  infoButton.addEventListener('click',()=>{
+    const name=button.dataset.room,room=contentData.rooms.find(item=>item.name===name)||contentData.rooms[index];
+    if(!room)return;
+    const gallery=room.gallery?.length?room.gallery.map(image=>`<img src="${detailEscape(image.image_url)}" alt="${detailEscape(image.alt_text)}">`).join(''):'';
+    detailDialog.querySelector('.room-detail-content').innerHTML=`<h2>${detailEscape(room.name)}</h2><p>${detailEscape(room.description)}</p><p><b>${Number(room.hourly_rate).toLocaleString('ru-RU')} ₽ / \u0447\u0430\u0441</b> · ${Number(room.area_m2||0)} м² · ${Number(room.ceiling_height_m||0)} м</p><p>${detailEscape(room.basic_equipment||'')}</p><p>${detailEscape(room.studio_rules||'')}</p><div class="room-gallery">${gallery}</div>`;
+    detailDialog.showModal();
+  });
+});
+
+loadBookingContent().then(()=>{
+  if(contentData.reviews?.length){
+    const quote=document.querySelector('.quote');
+    quote.innerHTML='<div class="eyebrow">\u041e\u0442\u0437\u044b\u0432\u044b \u0433\u043e\u0441\u0442\u0435\u0439</div><div class="public-reviews">'+contentData.reviews.map(review=>`<article class="public-review"><div class="stars">${'★'.repeat(Number(review.rating))}</div><blockquote>${detailEscape(review.comment)}</blockquote><b>${detailEscape(review.full_name)}</b><small>${detailEscape(review.room)}</small></article>`).join('')+'</div>';
+  }else{document.querySelector('.quote').innerHTML='<div class="eyebrow">\u041e\u0442\u0437\u044b\u0432\u044b \u0433\u043e\u0441\u0442\u0435\u0439</div><p>\u041e\u0442\u0437\u044b\u0432\u044b \u043f\u043e\u044f\u0432\u044f\u0442\u0441\u044f \u0437\u0434\u0435\u0441\u044c \u043f\u043e\u0441\u043b\u0435 \u043c\u043e\u0434\u0435\u0440\u0430\u0446\u0438\u0438.</p>';}
+});
