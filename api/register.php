@@ -18,8 +18,8 @@ if (strlen($password) < 8) {
 if (!preg_match('/^[А-Яа-яЁё -]{3,160}$/u', $fullName)) {
     out(['field' => 'full_name', 'message' => 'Укажите ФИО кириллицей'], 422);
 }
-if (!preg_match('/^\+7\([0-9]{3}\)[0-9]{3}-[0-9]{2}-[0-9]{2}$/D', $phone)) {
-    out(['field' => 'phone', 'message' => 'Формат: +7(999)123-45-67'], 422);
+if (!preg_match('/^\+7[0-9]{10}$/D', $phone)) {
+    out(['field' => 'phone', 'message' => 'Формат: +79991234567'], 422);
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     out(['field' => 'email', 'message' => 'Проверьте адрес электронной почты'], 422);
