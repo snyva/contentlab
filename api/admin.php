@@ -32,7 +32,7 @@ foreach (['status','room_id'] as $key) {
     if (!empty($_GET[$key])) { $where .= ' AND b.'.($key==='status'?'status':'room_id').'=?'; $params[]=$_GET[$key]; }
 }
 if (!empty($_GET['search'])) { $where .= ' AND (u.full_name LIKE ? OR u.phone LIKE ?)'; $needle='%'.trim((string)$_GET['search']).'%'; $params[]=$needle; $params[]=$needle; }
-$bookQuery=$pdo->prepare("SELECT b.id,u.full_name,u.phone,r.name AS room,b.room_id,b.starts_at,b.duration_hours,b.total_price,b.discount_amount,b.payment_method,b.payment_status,b.status,b.created_at $where ORDER BY b.starts_at DESC");
+$bookQuery=$pdo->prepare("SELECT b.id,u.full_name,u.phone,r.name AS room,b.room_id,b.starts_at,b.duration_hours,b.total_price,b.discount_amount,b.payment_method,b.payment_status,b.status,b.created_at FROM bookings b JOIN users u ON u.id=b.user_id JOIN rooms r ON r.id=b.room_id $where ORDER BY b.starts_at DESC");
 $bookQuery->execute($params); $bookings=$bookQuery->fetchAll();
 $statsQuery=$pdo->prepare("SELECT COUNT(*) AS total,SUM(b.status='new') AS new,SUM(b.status='scheduled' AND DATE(b.starts_at)=CURDATE()) AS today,SUM(b.payment_status='paid') AS paid_count,COALESCE(SUM(CASE WHEN b.payment_status='paid' THEN b.total_price ELSE 0 END),0) AS revenue FROM bookings b JOIN users u ON u.id=b.user_id $where");
 $statsQuery->execute($params); $stats=$statsQuery->fetch();
