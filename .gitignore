@@ -1,2 +1,5 @@
 /config.php
-/var/sessions/
+/var/*
+!/var/.htaccess
+/uploads/rooms/*
+!/uploads/rooms/.gitkeep
