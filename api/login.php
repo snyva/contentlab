@@ -1,2 +1,11 @@
 <?php
-require __DIR__.'/common.php';method('POST');$d=body();$q=db()->prepare('SELECT id,login,password_hash,full_name,role FROM users WHERE login=?');$q->execute([$d['login']??'']);$u=$q->fetch();if(!$u||!password_verify($d['password']??'',$u['password_hash']))out(['message'=>'Неверный логин или пароль'],401);session_regenerate_id(true);$_SESSION['user']=['id'=>(int)$u['id'],'role'=>$u['role'],'full_name'=>$u['full_name']];out(['message'=>'Вы вошли в аккаунт','role'=>$u['role']]);
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/autoload.php';
+
+use ContentLab\{Api, Request, User};
+
+Api::run(static function (): array {
+    Request::requireMethod('POST');
+    return (new User())->login(Request::json());
+});
