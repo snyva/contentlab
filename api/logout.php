@@ -1,2 +1,11 @@
 <?php
-require __DIR__.'/common.php';method('POST');$_SESSION=[];session_destroy();out(['message'=>'Вы вышли']);
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/autoload.php';
+
+use ContentLab\{Api, Request, Session};
+
+Api::run(static function (): array {
+    Request::requireMethod('POST');
+    return Session::signOut();
+});
